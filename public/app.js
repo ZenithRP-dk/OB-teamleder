@@ -19,7 +19,6 @@ const detail = $("#detail");
 const message = $("#message");
 let matches = [];
 let selectedId = null;
-let canEdit = false;
 let editing = false;
 
 function escapeHtml(value) {
@@ -57,7 +56,7 @@ function renderDetail(match, edit = false) {
   detail.innerHTML = `
     <div class="detail-head">
       <div><p class="eyebrow muted">${isNew ? "NY KAMP" : "KAMPDAGSPLAN"}</p><h2>${isNew ? "Opret kamp" : `Mod ${escapeHtml(match.opponent)}`}</h2><p>${isNew ? "Udfyld kampoplysninger og bemanding." : escapeHtml(formatDate(match.date))}</p></div>
-      ${!edit && canEdit ? '<button class="button outline" id="edit-match" type="button">✎ &nbsp; Rediger</button>' : ""}
+      ${!edit ? '<button class="button outline" id="edit-match" type="button">✎ &nbsp; Rediger</button>' : ""}
     </div>
     ${!edit ? `<div class="progress"><div><span class="progress-label">BEMANDING</span><strong>${filled} <span>/ ${allKeys.length} pladser besat</span></strong></div><div class="progress-track"><span style="width:${filled / allKeys.length * 100}%"></span></div></div>` : ""}
     <form id="match-form">
@@ -130,11 +129,9 @@ window.addEventListener("beforeunload", (event) => {
   if (editing) event.preventDefault();
 });
 try {
-  const [session, loaded] = await Promise.all([api("/api/session"), api("/api/matches")]);
-  canEdit = session.canEdit;
-  matches = loaded;
+  matches = await api("/api/matches");
   selectedId = matches[0]?.id || null;
-  $("#new-match").hidden = !canEdit;
+  $("#new-match").hidden = false;
   renderList();
   showSelected();
 } catch (error) {

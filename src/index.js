@@ -1,12 +1,8 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
-
 const slots = [
   "bus", "visitation1a", "visitation1b", "visitation2a", "visitation2b",
   "visitation3a", "visitation3b", "spotter", "entrance1", "entrance2",
   "b1a", "b1b", "albani1", "albani2",
 ];
-const keySets = new Map();
-
 function json(data, status = 200) {
   return Response.json(data, {
     status,
@@ -31,33 +27,6 @@ export function validateMatch(data) {
   };
 }
 
-async function authenticate(request, env) {
-  if (!env.TEAM_DOMAIN || !env.POLICY_AUD || !env.LEADER_EMAIL ||
-      !/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(env.TEAM_DOMAIN) ||
-      !env.LEADER_EMAIL.includes("@") || env.POLICY_AUD.startsWith("INDSAET_")) {
-    console.error("Cloudflare Access is not configured");
-    return null;
-  }
-  const token = request.headers.get("Cf-Access-Jwt-Assertion");
-  if (!token) return null;
-  if (!keySets.has(env.TEAM_DOMAIN)) {
-    keySets.set(env.TEAM_DOMAIN, createRemoteJWKSet(new URL(`${env.TEAM_DOMAIN}/cdn-cgi/access/certs`)));
-  }
-  try {
-    const { payload } = await jwtVerify(token, keySets.get(env.TEAM_DOMAIN), {
-      issuer: env.TEAM_DOMAIN,
-      audience: env.POLICY_AUD,
-      algorithms: ["RS256"],
-      requiredClaims: ["exp", "email"],
-    });
-    if (typeof payload.email !== "string" || !payload.email) return null;
-    return { email: payload.email, canEdit: payload.email.toLowerCase() === env.LEADER_EMAIL.trim().toLowerCase() };
-  } catch (error) {
-    console.error("Cloudflare Access verification failed", error instanceof Error ? error.code || error.name : "unknown error");
-    return null;
-  }
-}
-
 function serialize(row) {
   return {
     id: row.id, opponent: row.opponent, date: row.match_date,
@@ -65,15 +34,13 @@ function serialize(row) {
   };
 }
 
-async function handleApi(request, env, user, path) {
-  if (path === "/api/session" && request.method === "GET") return json(user);
+async function handleApi(request, env, path) {
   if (path === "/api/matches" && request.method === "GET") {
     const { results } = await env.DB.prepare("SELECT * FROM matches ORDER BY match_date DESC, updated_at DESC").all();
     return json(results.map(serialize));
   }
   const match = path.match(/^\/api\/matches\/([0-9a-f-]{36})$/);
   if ((path === "/api/matches" && request.method === "POST") || (match && request.method === "PUT")) {
-    if (!user.canEdit) return json({ error: "Kun teamlederen kan ændre bemandingen." }, 403);
     if (request.headers.get("Origin") !== new URL(request.url).origin) return json({ error: "Ugyldig oprindelse." }, 403);
     let data;
     try {
@@ -104,11 +71,9 @@ async function handleApi(request, env, user, path) {
 
 export default {
   async fetch(request, env) {
-    const user = await authenticate(request, env);
-    if (!user) return json({ error: "Adgang nægtet. Log ind via Cloudflare Access, eller kontakt administratoren." }, 403);
     try {
       const path = new URL(request.url).pathname;
-      if (path.startsWith("/api/")) return await handleApi(request, env, user, path);
+      if (path.startsWith("/api/")) return await handleApi(request, env, path);
       const response = await env.ASSETS.fetch(request);
       const headers = new Headers(response.headers);
       headers.set("Cache-Control", "no-store");
