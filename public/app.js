@@ -48,7 +48,11 @@ function renderDetail(match, edit = false) {
       <div><p class="eyebrow muted">${isNew ? "NY KAMP" : edit ? "REDIGER KAMP" : "KAMPDAGSPLAN"}</p><h2>${isNew ? "Opret kamp" : `Mod ${escapeHtml(match.opponent)}`}</h2><p>${isNew ? "Udfyld kampoplysninger og bemanding." : `${escapeHtml(eventType.label)} · ${escapeHtml(formatDate(match.date))}`}</p></div>
       ${!edit ? '<button class="button outline" id="edit-match" type="button"><span aria-hidden="true">✎</span> Rediger kamp</button>' : ""}
     </div>
-    ${!edit ? `<div class="progress"><div class="progress-icon" aria-hidden="true">✓</div><div class="progress-copy"><span class="progress-label">BEMANDING</span><strong>${filled} af ${allKeys.length} <span>pladser besat</span></strong></div><div class="progress-indicator"><span>${Math.round(filled / allKeys.length * 100)} %</span><div class="progress-track" aria-hidden="true"><span style="width:${filled / allKeys.length * 100}%"></span></div></div></div>` : ""}
+    <div class="overview" aria-label="Bemandingsoverblik">
+      <div class="overview-main"><span class="overview-label">BEMANDING</span><strong><span id="filled-count">${filled}</span><span class="overview-total"> / ${allKeys.length}</span></strong><span class="overview-note">pladser besat</span><div class="progress-track" aria-hidden="true"><span id="progress-fill" style="width:${filled / allKeys.length * 100}%"></span></div></div>
+      <div class="overview-stat"><span class="overview-label">MANGLER</span><strong id="vacant-count">${allKeys.length - filled}</strong><span class="overview-note">ledige pladser</span></div>
+      <div class="overview-stat"><span class="overview-label">HOLDET</span><strong id="overview-roster-count">${roster.length}</strong><span class="overview-note">på navnelisten</span></div>
+    </div>
     <form id="match-form">
       ${edit ? `<div class="match-fields"><label class="event-type-field">Arrangementstype<select name="eventType" aria-label="Arrangementstype"><option value="${escapeHtml(match.eventType)}">${escapeHtml(eventType.label)}</option></select></label><label>Modstander<input name="opponent" value="${escapeHtml(match.opponent)}" maxlength="100" required placeholder="F.eks. gæsteholdet"></label><label>Dato<input name="date" type="date" value="${escapeHtml(match.date)}" required></label></div>` : ""}
       <section class="roster-section" aria-labelledby="roster-heading">
@@ -57,7 +61,8 @@ function renderDetail(match, edit = false) {
         <div class="roster-entry"><label for="roster-input" class="sr-only">Navne, ét pr. linje</label><textarea id="roster-input" rows="3" maxlength="5000" placeholder="Skriv ét navn pr. linje"></textarea><button type="button" class="button outline" id="add-names">Tilføj navne</button></div><p id="roster-feedback" class="roster-feedback" role="status" aria-live="polite"></p>` : ""}
         <div id="roster-list" class="roster-list"></div>
       </section>
-      ${groups.map((group) => `<section class="post-group"><div class="group-heading"><span class="group-icon" aria-hidden="true">${group.icon}</span><div><span class="group-caption">${group.caption}</span><h3>${group.title}</h3></div></div><div class="posts">
+      <nav class="phase-nav" aria-label="Gå til kampens faser"><span>GÅ TIL</span>${groups.map((group, index) => `<a href="#phase-${index}">${group.title} <span aria-hidden="true">↓</span></a>`).join("")}</nav>
+      ${groups.map((group, groupIndex) => `<section class="post-group" id="phase-${groupIndex}"><div class="group-heading"><span class="group-icon" aria-hidden="true">${group.icon}</span><div><span class="group-caption">${group.caption}</span><h3>${group.title}</h3></div><span class="group-count" data-group-count="${groupIndex}"></span></div><div class="posts">
         ${group.posts.map((post) => {
           const heading = `<strong>${post.title}</strong>${post.subtitle ? `<span class="post-subtitle">${post.subtitle}</span>` : ""}<span class="post-capacity">${post.keys.length} ${post.keys.length === 1 ? "person" : "personer"}</span>`;
           return `<div class="post">${post.description
@@ -70,6 +75,21 @@ function renderDetail(match, edit = false) {
       ${edit ? `<div class="form-actions"><button class="button outline" type="button" id="cancel-edit">Annuller</button><button class="button primary" type="submit">Gem kamp</button></div>` : ""}
     </form>`;
   const rosterList = $("#roster-list");
+  function updateOverview() {
+    const assigned = edit
+      ? Object.fromEntries([...detail.querySelectorAll("select[data-assignment]")].map((select) => [select.name, select.value]))
+      : match.assignments;
+    const occupied = allKeys.filter((key) => assigned[key]?.trim()).length;
+    $("#filled-count").textContent = occupied;
+    $("#vacant-count").textContent = allKeys.length - occupied;
+    $("#overview-roster-count").textContent = roster.length;
+    $("#progress-fill").style.width = `${occupied / allKeys.length * 100}%`;
+    groups.forEach((group, index) => {
+      const keys = group.posts.flatMap((post) => post.keys);
+      const groupFilled = keys.filter((key) => assigned[key]?.trim()).length;
+      detail.querySelector(`[data-group-count="${index}"]`).textContent = `${groupFilled} / ${keys.length} besat`;
+    });
+  }
   function renderRoster() {
     $("#roster-count").textContent = roster.length;
     rosterList.innerHTML = roster.length ? roster.map((name, index) => `
@@ -90,6 +110,9 @@ function renderDetail(match, edit = false) {
   if (edit) {
     refreshChoices();
     for (const select of detail.querySelectorAll("select[data-assignment]")) select.value = match.assignments[select.name] || "";
+    $("#match-form").addEventListener("change", (event) => {
+      if (event.target.matches("select[data-assignment]")) updateOverview();
+    });
     const rosterInput = $("#roster-input");
     const feedback = $("#roster-feedback");
     function addNames(required) {
@@ -115,6 +138,7 @@ function renderDetail(match, edit = false) {
       feedback.textContent = `${names.length} ${names.length === 1 ? "navn tilføjet" : "navne tilføjet"}.`;
       renderRoster();
       refreshChoices();
+      updateOverview();
       return true;
     }
     addPendingNames = () => addNames(false);
@@ -131,6 +155,7 @@ function renderDetail(match, edit = false) {
       feedback.textContent = `${name} er fjernet fra navnelisten.`;
       renderRoster();
       refreshChoices();
+      updateOverview();
     });
     rosterList.addEventListener("dragstart", (event) => {
       const chip = event.target.closest("[data-roster-index]");
@@ -160,10 +185,12 @@ function renderDetail(match, edit = false) {
           return;
         }
         select.value = name;
+        updateOverview();
         setMessage("");
       });
     }
   }
+  updateOverview();
   $("#edit-match")?.addEventListener("click", () => renderDetail(match, true));
   $("#cancel-edit")?.addEventListener("click", () => {
     if (isNew) {

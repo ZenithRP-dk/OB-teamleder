@@ -38,6 +38,8 @@ Skriv navnene på dem, der er på arbejde, ét navn pr. linje, og vælg **Tilfø
 
 Tomme pladser vises som «Ikke bemandet». Vælg en kamp i listen for at se eller redigere den. Eksisterende kampe vises som hjemmebanekampe med deres navne bevaret; nye pladser er tomme. Eksisterende kampes bemandede navne tilføjes automatisk til deres navneliste. Ændringer ses af andre, når de genindlæser siden. Hvis en anden redigering er gemt imens, skal siden genindlæses, før du kan gemme igen.
 
+Bemandingsoverblikket viser besatte og ledige pladser samt antal navne på holdet. Tallene opdateres også under redigering, men ændringerne gemmes først, når du vælger **Gem kamp**. Brug genvejene til at gå direkte til en fase; ved hver fase vises dens bemanding.
+
 Kampe bliver i databasen, indtil de fjernes af en administrator via Cloudflare D1; der er ikke en slettefunktion på hjemmesiden. Tjek organisationens regler for offentliggørelse og opbevaring af personoplysninger.
 
 ## Kontrol
