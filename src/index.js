@@ -29,6 +29,8 @@ export function validateMatch(data) {
   if (typeof data.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(data.date)) return null;
   const parsedDate = new Date(`${data.date}T00:00:00Z`);
   if (Number.isNaN(parsedDate.valueOf()) || parsedDate.toISOString().slice(0, 10) !== data.date) return null;
+  const meetingTime = data.meetingTime === undefined ? "" : data.meetingTime;
+  if (typeof meetingTime !== "string" || (meetingTime !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(meetingTime))) return null;
   if (!data.assignments || typeof data.assignments !== "object" || Array.isArray(data.assignments)) return null;
   const providedSlots = Object.keys(data.assignments);
   const previousLayout = eventType === defaultEventType && providedSlots.length === previousFootballSlots.length &&
@@ -48,18 +50,19 @@ export function validateMatch(data) {
     eventType,
     opponent: data.opponent.trim(),
     date: data.date,
+    meetingTime,
     assignments,
     roster: names,
   };
 }
 
 function serialize(row) {
-  const { __roster, __eventType = defaultEventType, ...stored } = JSON.parse(row.assignments);
+  const { __roster, __eventType = defaultEventType, __meetingTime = "", ...stored } = JSON.parse(row.assignments);
   if (!Object.hasOwn(eventTypes, __eventType)) throw new Error(`Unknown event type: ${__eventType}`);
   const slots = assignmentKeys(__eventType);
   const assignments = Object.fromEntries(slots.map((key) => [key, stored[key] ?? ""]));
   return {
-    id: row.id, eventType: __eventType, opponent: row.opponent, date: row.match_date,
+    id: row.id, eventType: __eventType, opponent: row.opponent, date: row.match_date, meetingTime: __meetingTime,
     assignments, roster: __roster ?? assignedNames(assignments, slots), revision: row.revision, updatedAt: row.updated_at,
   };
 }
@@ -82,14 +85,15 @@ async function handleApi(request, env, path) {
     }
     const validated = validateMatch(data);
     if (!validated || (match && (!Number.isSafeInteger(data.revision) || data.revision < 1))) {
-      return json({ error: "Kontrollér modstander, dato og navneliste. Højst 50 forskellige navne er tilladt, og hvert navn må højst være 80 tegn." }, 400);
+      return json({ error: "Kontrollér modstander, dato, mødetid og navneliste. Højst 50 forskellige navne er tilladt, og hvert navn må højst være 80 tegn." }, 400);
     }
     const slots = assignmentKeys(validated.eventType);
     const missingSlots = slots.some((key) => !Object.hasOwn(data.assignments, key));
-    if (match && (data.roster === undefined || data.eventType === undefined || missingSlots)) {
+    if (match && (data.roster === undefined || data.eventType === undefined || data.meetingTime === undefined || missingSlots)) {
       const previous = await env.DB.prepare("SELECT assignments FROM matches WHERE id = ?").bind(match[1]).first();
       if (!previous) return json({ error: "Kampen er ændret eller findes ikke længere. Genindlæs siden, før du prøver igen." }, 409);
       const stored = JSON.parse(previous.assignments);
+      if (data.meetingTime === undefined) validated.meetingTime = stored.__meetingTime ?? "";
       if ((data.eventType === undefined || missingSlots) && (stored.__eventType ?? defaultEventType) !== validated.eventType) {
         return json({ error: "Arrangementstypen er ændret. Genindlæs siden, før du prøver igen." }, 409);
       }
@@ -104,7 +108,7 @@ async function handleApi(request, env, path) {
     }
     const now = new Date().toISOString();
     // Keep metadata alongside assignments so existing D1 tables need no migration.
-    const storedAssignments = JSON.stringify({ ...validated.assignments, __roster: validated.roster, __eventType: validated.eventType });
+    const storedAssignments = JSON.stringify({ ...validated.assignments, __roster: validated.roster, __eventType: validated.eventType, __meetingTime: validated.meetingTime });
     if (!match) {
       const id = crypto.randomUUID();
       await env.DB.prepare("INSERT INTO matches (id, opponent, match_date, assignments, updated_at) VALUES (?, ?, ?, ?, ?)")

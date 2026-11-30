@@ -32,7 +32,7 @@ Du skal bruge en Cloudflare-konto og Node.js.
 
 ## Brug
 
-Vælg **Opret kamp**, og udfyld modstander og dato. Den første tilgængelige arrangementstype er **Fodboldkamp · Hjemmebane (hovedindgang)**. Den indeholder blandt andet to pladser til spillerbussen og ansigtsgenkendelse, to runderingsgrupper og en plads til fanobservation ved målet i hver halvleg. Klik på en post med **Opgavebeskrivelse** for at åbne eller lukke beskrivelsen.
+Vælg **Opret kamp**, og udfyld modstander og dato. Mødetid er valgfri og kan tilføjes eller ændres ved redigering. Den første tilgængelige arrangementstype er **Fodboldkamp · Hjemmebane (hovedindgang)**. Den indeholder blandt andet to pladser til spillerbussen og ansigtsgenkendelse, to runderingsgrupper og en plads til fanobservation ved målet i hver halvleg. Klik på en post med **Opgavebeskrivelse** for at åbne eller lukke beskrivelsen.
 
 Skriv navnene på dem, der er på arbejde, ét navn pr. linje, og vælg **Tilføj navne**. Træk navnene til pladserne på computer, eller vælg dem i felterne; samme person kan have flere poster. Listen gemmes separat for hver kamp og kan indeholde op til 50 forskellige navne. Fjernes en person fra listen, fjernes personen også fra sine poster efter bekræftelse. Vælg **Gem kamp** for at gemme listen og bemandingen.
 

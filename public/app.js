@@ -31,7 +31,7 @@ function renderList() {
   $("#match-count").textContent = matches.length;
   $("#match-list").innerHTML = matches.length ? matches.map((match) => `
     <button type="button" class="match-item ${match.id === selectedId ? "selected" : ""}" data-id="${escapeHtml(match.id)}" ${match.id === selectedId ? 'aria-current="true"' : ""}>
-      <span class="calendar-icon" aria-hidden="true">▦</span><span class="match-item-copy"><strong>Mod ${escapeHtml(match.opponent)}</strong><small>${escapeHtml(formatDate(match.date))}</small></span><span class="arrow" aria-hidden="true">›</span>
+      <span class="calendar-icon" aria-hidden="true">▦</span><span class="match-item-copy"><strong>Mod ${escapeHtml(match.opponent)}</strong><small>${escapeHtml(formatDate(match.date))}${match.meetingTime ? ` · Mødetid ${escapeHtml(match.meetingTime)}` : ""}</small></span><span class="arrow" aria-hidden="true">›</span>
     </button>`).join("") : '<p class="empty">Ingen kampe endnu.<br>Opret en kamp for at komme i gang.</p>';
 }
 function renderDetail(match, edit = false) {
@@ -48,13 +48,14 @@ function renderDetail(match, edit = false) {
       <div><p class="eyebrow muted">${isNew ? "NY KAMP" : edit ? "REDIGER KAMP" : "KAMPDAGSPLAN"}</p><h2>${isNew ? "Opret kamp" : `Mod ${escapeHtml(match.opponent)}`}</h2><p>${isNew ? "Udfyld kampoplysninger og bemanding." : `${escapeHtml(eventType.label)} · ${escapeHtml(formatDate(match.date))}`}</p></div>
       ${!edit ? '<button class="button outline" id="edit-match" type="button"><span aria-hidden="true">✎</span> Rediger kamp</button>' : ""}
     </div>
+    ${!edit ? `<div class="meeting-time"><span class="meeting-time-icon" aria-hidden="true">◷</span><span><span class="overview-label">MØDETID</span><strong>${match.meetingTime ? `Kl. ${escapeHtml(match.meetingTime)}` : "Ikke angivet"}</strong></span></div>` : ""}
     <div class="overview" aria-label="Bemandingsoverblik">
       <div class="overview-main"><span class="overview-label">BEMANDING</span><strong><span id="filled-count">${filled}</span><span class="overview-total"> / ${allKeys.length}</span></strong><span class="overview-note">pladser besat</span><div class="progress-track" aria-hidden="true"><span id="progress-fill" style="width:${filled / allKeys.length * 100}%"></span></div></div>
       <div class="overview-stat"><span class="overview-label">MANGLER</span><strong id="vacant-count">${allKeys.length - filled}</strong><span class="overview-note">ledige pladser</span></div>
       <div class="overview-stat"><span class="overview-label">HOLDET</span><strong id="overview-roster-count">${roster.length}</strong><span class="overview-note">på navnelisten</span></div>
     </div>
     <form id="match-form">
-      ${edit ? `<div class="match-fields"><label class="event-type-field">Arrangementstype<select name="eventType" aria-label="Arrangementstype"><option value="${escapeHtml(match.eventType)}">${escapeHtml(eventType.label)}</option></select></label><label>Modstander<input name="opponent" value="${escapeHtml(match.opponent)}" maxlength="100" required placeholder="F.eks. gæsteholdet"></label><label>Dato<input name="date" type="date" value="${escapeHtml(match.date)}" required></label></div>` : ""}
+      ${edit ? `<div class="match-fields"><label class="event-type-field">Arrangementstype<select name="eventType" aria-label="Arrangementstype"><option value="${escapeHtml(match.eventType)}">${escapeHtml(eventType.label)}</option></select></label><label>Modstander<input name="opponent" value="${escapeHtml(match.opponent)}" maxlength="100" required placeholder="F.eks. gæsteholdet"></label><label>Dato<input name="date" type="date" value="${escapeHtml(match.date)}" required></label><label>Mødetid (valgfri)<input name="meetingTime" type="time" value="${escapeHtml(match.meetingTime || "")}"></label></div>` : ""}
       <section class="roster-section" aria-labelledby="roster-heading">
         <div class="roster-heading"><div><p class="group-caption">HOLDET PÅ ARBEJDE</p><h3 id="roster-heading">Navneliste <span class="count" id="roster-count">${roster.length}</span></h3></div></div>
         ${edit ? `<p class="roster-help">Skriv ét navn pr. linje og tilføj dem til listen. Træk derefter et navn til en plads, eller vælg navnet i feltet. Samme person kan have flere poster.</p>
@@ -208,7 +209,7 @@ function renderDetail(match, edit = false) {
     }
     const form = event.currentTarget;
     const values = new FormData(form);
-    const payload = { eventType: values.get("eventType"), opponent: values.get("opponent"), date: values.get("date"), roster, assignments: Object.fromEntries(allKeys.map((key) => [key, values.get(key)])) };
+    const payload = { eventType: values.get("eventType"), opponent: values.get("opponent"), date: values.get("date"), meetingTime: values.get("meetingTime"), roster, assignments: Object.fromEntries(allKeys.map((key) => [key, values.get(key)])) };
     if (!isNew) payload.revision = match.revision;
     const button = form.querySelector('[type="submit"]');
     button.disabled = true;

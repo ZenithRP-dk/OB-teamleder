@@ -14,6 +14,16 @@ test("valid match preserves all positions and trims names", () => {
   assert.equal(Object.keys(result.assignments).length, 22);
 });
 
+test("meeting time is optional and must be a valid 24-hour time", () => {
+  assert.equal(validateMatch(valid()).meetingTime, "");
+  for (const meetingTime of ["", "00:00", "13:45", "23:59"]) {
+    assert.equal(validateMatch({ ...valid(), meetingTime }).meetingTime, meetingTime);
+  }
+  for (const meetingTime of ["24:00", "12:60", "9:30", "12:30:00", null, 1234]) {
+    assert.equal(validateMatch({ ...valid(), meetingTime }), null);
+  }
+});
+
 test("invalid dates, opponents and incomplete assignments are rejected", () => {
   for (const date of ["2026-02-29", "2026-13-01", "not-a-date"]) assert.equal(validateMatch({ ...valid(), date }), null);
   assert.equal(validateMatch({ ...valid(), opponent: "   " }), null);

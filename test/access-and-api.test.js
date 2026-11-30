@@ -35,7 +35,7 @@ test("visitors can read and edit without login, with validation and concurrent u
   }
   const legacyKeys = ["bus", "visitation1a", "visitation1b", "visitation2a", "visitation2b", "visitation3a", "visitation3b", "spotter", "entrance1", "entrance2", "b1a", "b1b", "albani1", "albani2"];
   const assignments = Object.fromEntries([...legacyKeys, "bus2", "spotter2", "richard1a", "richard1b", "richard2a", "richard2b", "fan1", "fan2"].map((key) => [key, ""]));
-  const payload = { eventType: "football_home", opponent: "Modstander", date: "2026-03-01", assignments, roster: ["Anne", "Bo"] };
+  const payload = { eventType: "football_home", opponent: "Modstander", date: "2026-03-01", meetingTime: "14:30", assignments, roster: ["Anne", "Bo"] };
   const write = (method, body, origin = "https://example.com") => ({
     method, headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
@@ -47,6 +47,7 @@ test("visitors can read and edit without login, with validation and concurrent u
   const created = await request("/api/matches", write("POST", payload));
   assert.equal(created.status, 201);
   const saved = await created.json();
+  assert.equal(saved.meetingTime, "14:30");
   assert.deepEqual((await (await request("/api/matches")).json())[0].roster, ["Anne", "Bo"]);
   const updated = await request(`/api/matches/${saved.id}`, write("PUT", {
     ...payload, assignments: { ...assignments, bus: "Anne", b1a: "Anne", bus2: "Bo", spotter2: "Bo", richard1a: "Bo", richard2b: "Anne", fan1: "Anne", fan2: "Bo" }, revision: 1,
@@ -57,6 +58,7 @@ test("visitors can read and edit without login, with validation and concurrent u
   assert.equal(loaded.assignments.bus, "Anne");
   assert.equal(loaded.assignments.b1a, "Anne");
   assert.equal(loaded.eventType, "football_home");
+  assert.equal(loaded.meetingTime, "14:30");
   assert.equal(loaded.assignments.bus2, "Bo");
   assert.equal(loaded.assignments.spotter2, "Bo");
   assert.equal(loaded.assignments.richard1a, "Bo");
@@ -77,6 +79,7 @@ test("visitors can read and edit without login, with validation and concurrent u
   assert.equal(afterLegacyWrite.assignments.richard2b, "Anne");
   assert.equal(afterLegacyWrite.assignments.fan1, "Anne");
   assert.equal(afterLegacyWrite.assignments.fan2, "Bo");
+  assert.equal(afterLegacyWrite.meetingTime, "14:30");
 
   const legacyRosterWrite = { ...legacyWrite, roster: ["Anne"], revision: 3 };
   assert.equal((await request(`/api/matches/${saved.id}`, write("PUT", legacyRosterWrite))).status, 200);
@@ -93,11 +96,17 @@ test("visitors can read and edit without login, with validation and concurrent u
   assert.equal(afterPreviousWrite.assignments.fan1, "Anne");
   assert.equal(afterPreviousWrite.assignments.fan2, "Bo");
   assert.deepEqual(afterPreviousWrite.roster, ["Anne", "Bo"]);
+  const { meetingTime, ...oldFullClientPayload } = payload;
+  assert.equal((await request(`/api/matches/${saved.id}`, write("PUT", { ...oldFullClientPayload, revision: 5 }))).status, 200);
+  assert.equal((await (await request("/api/matches")).json())[0].meetingTime, "14:30");
+  assert.equal((await request(`/api/matches/${saved.id}`, write("PUT", { ...payload, meetingTime: "", revision: 6 }))).status, 200);
+  assert.equal((await (await request("/api/matches")).json())[0].meetingTime, "");
 
   row.assignments = JSON.stringify({ ...oldAssignments, b1a: "Anne", b1b: "Bo" });
   const legacy = (await (await request("/api/matches")).json())[0];
   assert.deepEqual(legacy.roster, ["Anne", "Bo"]);
   assert.equal(legacy.eventType, "football_home");
+  assert.equal(legacy.meetingTime, "");
   assert.equal(legacy.assignments.bus, "Anne");
   assert.equal(legacy.assignments.bus2, "");
   assert.equal(legacy.assignments.spotter2, "");
