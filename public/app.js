@@ -33,7 +33,7 @@ async function api(url, options) {
   try {
     data = await response.json();
   } catch {
-    throw new Error("Svaret kunne ikke læses. Genindlæs siden, og log ind igen om nødvendigt.");
+    throw new Error("Svaret kunne ikke læses. Genindlæs siden og prøv igen.");
   }
   if (!response.ok) throw new Error(data.error || "Noget gik galt. Prøv igen.");
   return data;
@@ -46,8 +46,8 @@ function renderList() {
   $("#match-count").textContent = matches.length;
   $("#match-list").innerHTML = matches.length ? matches.map((match) => `
     <button type="button" class="match-item ${match.id === selectedId ? "selected" : ""}" data-id="${escapeHtml(match.id)}" ${match.id === selectedId ? 'aria-current="true"' : ""}>
-      <span class="calendar-icon">▦</span><span><strong>Mod ${escapeHtml(match.opponent)}</strong><small>${escapeHtml(formatDate(match.date))}</small></span><span class="arrow">›</span>
-    </button>`).join("") : '<p class="empty">Ingen kampe endnu.</p>';
+      <span class="calendar-icon" aria-hidden="true">▦</span><span class="match-item-copy"><strong>Mod ${escapeHtml(match.opponent)}</strong><small>${escapeHtml(formatDate(match.date))}</small></span><span class="arrow" aria-hidden="true">›</span>
+    </button>`).join("") : '<p class="empty">Ingen kampe endnu.<br>Opret en kamp for at komme i gang.</p>';
 }
 function renderDetail(match, edit = false) {
   editing = edit;
@@ -55,16 +55,16 @@ function renderDetail(match, edit = false) {
   const filled = allKeys.filter((key) => match.assignments[key]?.trim()).length;
   detail.innerHTML = `
     <div class="detail-head">
-      <div><p class="eyebrow muted">${isNew ? "NY KAMP" : "KAMPDAGSPLAN"}</p><h2>${isNew ? "Opret kamp" : `Mod ${escapeHtml(match.opponent)}`}</h2><p>${isNew ? "Udfyld kampoplysninger og bemanding." : escapeHtml(formatDate(match.date))}</p></div>
-      ${!edit ? '<button class="button outline" id="edit-match" type="button">✎ &nbsp; Rediger</button>' : ""}
+      <div><p class="eyebrow muted">${isNew ? "NY KAMP" : edit ? "REDIGER KAMP" : "KAMPDAGSPLAN"}</p><h2>${isNew ? "Opret kamp" : `Mod ${escapeHtml(match.opponent)}`}</h2><p>${isNew ? "Udfyld kampoplysninger og bemanding." : escapeHtml(formatDate(match.date))}</p></div>
+      ${!edit ? '<button class="button outline" id="edit-match" type="button"><span aria-hidden="true">✎</span> Rediger kamp</button>' : ""}
     </div>
-    ${!edit ? `<div class="progress"><div><span class="progress-label">BEMANDING</span><strong>${filled} <span>/ ${allKeys.length} pladser besat</span></strong></div><div class="progress-track"><span style="width:${filled / allKeys.length * 100}%"></span></div></div>` : ""}
+    ${!edit ? `<div class="progress"><div class="progress-icon" aria-hidden="true">✓</div><div class="progress-copy"><span class="progress-label">BEMANDING</span><strong>${filled} af ${allKeys.length} <span>pladser besat</span></strong></div><div class="progress-indicator"><span>${Math.round(filled / allKeys.length * 100)} %</span><div class="progress-track" aria-hidden="true"><span style="width:${filled / allKeys.length * 100}%"></span></div></div></div>` : ""}
     <form id="match-form">
       ${edit ? `<div class="match-fields"><label>Modstander<input name="opponent" value="${escapeHtml(match.opponent)}" maxlength="100" required placeholder="F.eks. gæsteholdet"></label><label>Dato<input name="date" type="date" value="${escapeHtml(match.date)}" required></label></div>` : ""}
-      ${groups.map((group) => `<section class="post-group"><div class="group-heading"><span class="group-icon">${group.icon}</span><div><span class="group-caption">${group.caption}</span><h3>${group.title}</h3></div></div><div class="posts">
+      ${groups.map((group) => `<section class="post-group"><div class="group-heading"><span class="group-icon" aria-hidden="true">${group.icon}</span><div><span class="group-caption">${group.caption}</span><h3>${group.title}</h3></div></div><div class="posts">
         ${group.posts.map((post) => `<div class="post"><div class="post-heading"><strong>${post.title}</strong>${post.subtitle ? `<span class="post-subtitle">${post.subtitle}</span>` : ""}<span class="post-capacity">${post.keys.length} ${post.keys.length === 1 ? "person" : "personer"}</span></div><div class="names">${post.keys.map((key, index) => edit
           ? `<label class="name-field"><span class="sr-only">${post.title}${post.subtitle ? `, ${post.subtitle}` : ""}, person ${index + 1}</span><input name="${key}" maxlength="80" placeholder="Tilføj navn" value="${escapeHtml(match.assignments[key] || "")}"></label>`
-          : `<div class="name ${match.assignments[key] ? "" : "vacant"}"><span class="person-icon">♙</span>${match.assignments[key] ? escapeHtml(match.assignments[key]) : "Ikke bemandet"}</div>`).join("")}</div></div>`).join("")}
+          : `<div class="name ${match.assignments[key] ? "" : "vacant"}"><span class="person-icon" aria-hidden="true">${match.assignments[key] ? "✓" : "–"}</span>${match.assignments[key] ? escapeHtml(match.assignments[key]) : "Ikke bemandet"}</div>`).join("")}</div></div>`).join("")}
       </div></section>`).join("")}
       ${edit ? `<div class="form-actions"><button class="button outline" type="button" id="cancel-edit">Annuller</button><button class="button primary" type="submit">Gem kamp</button></div>` : ""}
     </form>`;
@@ -104,7 +104,7 @@ function showSelected() {
   if (match) renderDetail(match);
   else {
     editing = false;
-    detail.innerHTML = '<div class="empty-detail"><div class="empty-icon">◷</div><h3>Ingen kamp valgt</h3><p>Opret en kamp for at komme i gang.</p></div>';
+    detail.innerHTML = '<div class="empty-detail"><div class="empty-icon" aria-hidden="true">▦</div><h3>Ingen kamp valgt</h3><p>Opret en kamp for at samle bemandingen ét sted.</p></div>';
   }
 }
 function mayDiscard() {
