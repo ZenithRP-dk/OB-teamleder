@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { validateMatch } from "../src/index.js";
 
-const keys = ["bus", "bus2", "visitation1a", "visitation1b", "visitation2a", "visitation2b", "visitation3a", "visitation3b", "spotter", "spotter2", "entrance1", "entrance2", "b1a", "b1b", "albani1", "albani2", "richard1a", "richard1b", "richard2a", "richard2b"];
+const keys = ["bus", "bus2", "visitation1a", "visitation1b", "visitation2a", "visitation2b", "visitation3a", "visitation3b", "spotter", "spotter2", "entrance1", "entrance2", "b1a", "b1b", "albani1", "albani2", "richard1a", "richard1b", "richard2a", "richard2b", "fan1", "fan2"];
 const valid = () => ({ eventType: "football_home", opponent: "  OB  ", date: "2026-03-01", assignments: Object.fromEntries(keys.map((key) => [key, ""])) });
 
 test("valid match preserves all positions and trims names", () => {
@@ -11,7 +11,7 @@ test("valid match preserves all positions and trims names", () => {
   const result = validateMatch(data);
   assert.equal(result.opponent, "OB");
   assert.equal(result.assignments.bus, "Anne");
-  assert.equal(Object.keys(result.assignments).length, 20);
+  assert.equal(Object.keys(result.assignments).length, 22);
 });
 
 test("invalid dates, opponents and incomplete assignments are rejected", () => {
@@ -26,6 +26,11 @@ test("invalid dates, opponents and incomplete assignments are rejected", () => {
   const missingNewSlot = valid();
   delete missingNewSlot.assignments.bus2;
   assert.equal(validateMatch(missingNewSlot), null);
+  const missingOneFanSlot = valid();
+  delete missingOneFanSlot.assignments.fan1;
+  assert.equal(validateMatch(missingOneFanSlot), null);
+  delete missingOneFanSlot.assignments.fan2;
+  assert.equal(validateMatch(missingOneFanSlot).assignments.fan1, "");
   assert.equal(validateMatch({ ...valid(), eventType: "unknown" }), null);
 });
 

@@ -34,7 +34,7 @@ test("visitors can read and edit without login, with validation and concurrent u
     return worker.fetch(new Request(`https://example.com${path}`, options), env);
   }
   const legacyKeys = ["bus", "visitation1a", "visitation1b", "visitation2a", "visitation2b", "visitation3a", "visitation3b", "spotter", "entrance1", "entrance2", "b1a", "b1b", "albani1", "albani2"];
-  const assignments = Object.fromEntries([...legacyKeys, "bus2", "spotter2", "richard1a", "richard1b", "richard2a", "richard2b"].map((key) => [key, ""]));
+  const assignments = Object.fromEntries([...legacyKeys, "bus2", "spotter2", "richard1a", "richard1b", "richard2a", "richard2b", "fan1", "fan2"].map((key) => [key, ""]));
   const payload = { eventType: "football_home", opponent: "Modstander", date: "2026-03-01", assignments, roster: ["Anne", "Bo"] };
   const write = (method, body, origin = "https://example.com") => ({
     method, headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -49,7 +49,7 @@ test("visitors can read and edit without login, with validation and concurrent u
   const saved = await created.json();
   assert.deepEqual((await (await request("/api/matches")).json())[0].roster, ["Anne", "Bo"]);
   const updated = await request(`/api/matches/${saved.id}`, write("PUT", {
-    ...payload, assignments: { ...assignments, bus: "Anne", b1a: "Anne", bus2: "Bo", spotter2: "Bo", richard1a: "Bo", richard2b: "Anne" }, revision: 1,
+    ...payload, assignments: { ...assignments, bus: "Anne", b1a: "Anne", bus2: "Bo", spotter2: "Bo", richard1a: "Bo", richard2b: "Anne", fan1: "Anne", fan2: "Bo" }, revision: 1,
   }));
   assert.equal(updated.status, 200);
   const loaded = (await (await request("/api/matches")).json())[0];
@@ -61,6 +61,8 @@ test("visitors can read and edit without login, with validation and concurrent u
   assert.equal(loaded.assignments.spotter2, "Bo");
   assert.equal(loaded.assignments.richard1a, "Bo");
   assert.equal(loaded.assignments.richard2b, "Anne");
+  assert.equal(loaded.assignments.fan1, "Anne");
+  assert.equal(loaded.assignments.fan2, "Bo");
   assert.equal(loaded.assignments.__roster, undefined);
   assert.equal((await request(`/api/matches/${saved.id}`, write("PUT", { ...payload, revision: 1 }))).status, 409);
 
@@ -73,12 +75,24 @@ test("visitors can read and edit without login, with validation and concurrent u
   assert.equal(afterLegacyWrite.assignments.spotter2, "Bo");
   assert.equal(afterLegacyWrite.assignments.richard1a, "Bo");
   assert.equal(afterLegacyWrite.assignments.richard2b, "Anne");
+  assert.equal(afterLegacyWrite.assignments.fan1, "Anne");
+  assert.equal(afterLegacyWrite.assignments.fan2, "Bo");
 
   const legacyRosterWrite = { ...legacyWrite, roster: ["Anne"], revision: 3 };
   assert.equal((await request(`/api/matches/${saved.id}`, write("PUT", legacyRosterWrite))).status, 200);
   const afterLegacyRosterWrite = (await (await request("/api/matches")).json())[0];
   assert.equal(afterLegacyRosterWrite.assignments.bus2, "Bo");
   assert.deepEqual(afterLegacyRosterWrite.roster, ["Anne", "Bo"]);
+
+  const previousAssignments = { ...assignments };
+  delete previousAssignments.fan1;
+  delete previousAssignments.fan2;
+  const previousClientWrite = { ...payload, assignments: previousAssignments, roster: [], revision: 4 };
+  assert.equal((await request(`/api/matches/${saved.id}`, write("PUT", previousClientWrite))).status, 200);
+  const afterPreviousWrite = (await (await request("/api/matches")).json())[0];
+  assert.equal(afterPreviousWrite.assignments.fan1, "Anne");
+  assert.equal(afterPreviousWrite.assignments.fan2, "Bo");
+  assert.deepEqual(afterPreviousWrite.roster, ["Anne", "Bo"]);
 
   row.assignments = JSON.stringify({ ...oldAssignments, b1a: "Anne", b1b: "Bo" });
   const legacy = (await (await request("/api/matches")).json())[0];
@@ -88,4 +102,6 @@ test("visitors can read and edit without login, with validation and concurrent u
   assert.equal(legacy.assignments.bus2, "");
   assert.equal(legacy.assignments.spotter2, "");
   assert.equal(legacy.assignments.richard2b, "");
+  assert.equal(legacy.assignments.fan1, "");
+  assert.equal(legacy.assignments.fan2, "");
 });

@@ -5,6 +5,9 @@ const legacySlots = [
   "visitation3a", "visitation3b", "spotter", "entrance1", "entrance2",
   "b1a", "b1b", "albani1", "albani2",
 ];
+const previousFootballSlots = [
+  ...legacySlots, "bus2", "spotter2", "richard1a", "richard1b", "richard2a", "richard2b",
+];
 
 function assignedNames(assignments, slots) {
   return [...new Set(slots.map((key) => assignments[key]).filter(Boolean))];
@@ -27,8 +30,11 @@ export function validateMatch(data) {
   const parsedDate = new Date(`${data.date}T00:00:00Z`);
   if (Number.isNaN(parsedDate.valueOf()) || parsedDate.toISOString().slice(0, 10) !== data.date) return null;
   if (!data.assignments || typeof data.assignments !== "object" || Array.isArray(data.assignments)) return null;
-  const requiredSlots = data.eventType === undefined ? legacySlots : slots;
-  if (Object.keys(data.assignments).some((key) => !slots.includes(key)) || requiredSlots.some((key) =>
+  const providedSlots = Object.keys(data.assignments);
+  const previousLayout = eventType === defaultEventType && providedSlots.length === previousFootballSlots.length &&
+    previousFootballSlots.every((key) => Object.hasOwn(data.assignments, key));
+  const requiredSlots = data.eventType === undefined ? legacySlots : previousLayout ? previousFootballSlots : slots;
+  if (providedSlots.some((key) => !slots.includes(key)) || requiredSlots.some((key) =>
     !Object.hasOwn(data.assignments, key)
   ) || Object.values(data.assignments).some((name) => typeof name !== "string" || name.trim().length > 80)) return null;
   const assignments = Object.fromEntries(slots.map((key) => [key, (data.assignments[key] ?? "").trim()]));
@@ -78,15 +84,16 @@ async function handleApi(request, env, path) {
     if (!validated || (match && (!Number.isSafeInteger(data.revision) || data.revision < 1))) {
       return json({ error: "Kontrollér modstander, dato og navneliste. Højst 50 forskellige navne er tilladt, og hvert navn må højst være 80 tegn." }, 400);
     }
-    if (match && (data.roster === undefined || data.eventType === undefined)) {
+    const slots = assignmentKeys(validated.eventType);
+    const missingSlots = slots.some((key) => !Object.hasOwn(data.assignments, key));
+    if (match && (data.roster === undefined || data.eventType === undefined || missingSlots)) {
       const previous = await env.DB.prepare("SELECT assignments FROM matches WHERE id = ?").bind(match[1]).first();
       if (!previous) return json({ error: "Kampen er ændret eller findes ikke længere. Genindlæs siden, før du prøver igen." }, 409);
       const stored = JSON.parse(previous.assignments);
-      if (data.eventType === undefined && (stored.__eventType ?? defaultEventType) !== validated.eventType) {
+      if ((data.eventType === undefined || missingSlots) && (stored.__eventType ?? defaultEventType) !== validated.eventType) {
         return json({ error: "Arrangementstypen er ændret. Genindlæs siden, før du prøver igen." }, 409);
       }
-      const slots = assignmentKeys(validated.eventType);
-      if (data.eventType === undefined) {
+      if (missingSlots) {
         for (const key of slots) {
           if (!Object.hasOwn(data.assignments, key)) validated.assignments[key] = stored[key] ?? "";
         }
