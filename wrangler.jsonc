@@ -16,7 +16,7 @@
     }
   ],
   "vars": {
-    "TEAM_DOMAIN": "https://INDSAET_TEAM.cloudflareaccess.com",
+    "TEAM_DOMAIN": "https://spring-art-8479.cloudflareaccess.com",
     "POLICY_AUD": "INDSAET_APPLICATION_AUD",
     "LEADER_EMAIL": "lasse0508@gmail.com"
   }
