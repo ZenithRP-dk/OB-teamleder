@@ -58,9 +58,14 @@ function renderDetail(match, edit = false) {
         <div id="roster-list" class="roster-list"></div>
       </section>
       ${groups.map((group) => `<section class="post-group"><div class="group-heading"><span class="group-icon" aria-hidden="true">${group.icon}</span><div><span class="group-caption">${group.caption}</span><h3>${group.title}</h3></div></div><div class="posts">
-        ${group.posts.map((post) => `<div class="post"><div class="post-heading"><strong>${post.title}</strong>${post.subtitle ? `<span class="post-subtitle">${post.subtitle}</span>` : ""}<span class="post-capacity">${post.keys.length} ${post.keys.length === 1 ? "person" : "personer"}</span></div>${post.description ? `<p class="post-description">${escapeHtml(post.description)}</p>` : ""}<div class="names">${post.keys.map((key, index) => edit
+        ${group.posts.map((post) => {
+          const heading = `<strong>${post.title}</strong>${post.subtitle ? `<span class="post-subtitle">${post.subtitle}</span>` : ""}<span class="post-capacity">${post.keys.length} ${post.keys.length === 1 ? "person" : "personer"}</span>`;
+          return `<div class="post">${post.description
+            ? `<details class="post-details"><summary class="post-heading">${heading}<span class="description-toggle">Opgavebeskrivelse <span aria-hidden="true">⌄</span></span></summary><p class="post-description">${escapeHtml(post.description)}</p></details>`
+            : `<div class="post-heading">${heading}</div>`}<div class="names">${post.keys.map((key, index) => edit
           ? `<label class="name-field drop-target"><span class="sr-only">${post.title}${post.subtitle ? `, ${post.subtitle}` : ""}, person ${index + 1}</span><select name="${key}" data-assignment="${key}"></select></label>`
-          : `<div class="name ${match.assignments[key] ? "" : "vacant"}"><span class="person-icon" aria-hidden="true">${match.assignments[key] ? "✓" : "–"}</span>${match.assignments[key] ? escapeHtml(match.assignments[key]) : "Ikke bemandet"}</div>`).join("")}</div></div>`).join("")}
+          : `<div class="name ${match.assignments[key] ? "" : "vacant"}"><span class="person-icon" aria-hidden="true">${match.assignments[key] ? "✓" : "–"}</span>${match.assignments[key] ? escapeHtml(match.assignments[key]) : "Ikke bemandet"}</div>`).join("")}</div></div>`;
+        }).join("")}
       </div></section>`).join("")}
       ${edit ? `<div class="form-actions"><button class="button outline" type="button" id="cancel-edit">Annuller</button><button class="button primary" type="submit">Gem kamp</button></div>` : ""}
     </form>`;
@@ -97,7 +102,6 @@ function renderDetail(match, edit = false) {
         feedback.textContent = "Et navn må højst være 80 tegn.";
         return false;
       }
-      addPendingNames = () => addNames(false);
       if (roster.length + names.length > 50) {
         feedback.textContent = "Der kan højst være 50 navne på listen.";
         return false;
@@ -113,6 +117,7 @@ function renderDetail(match, edit = false) {
       refreshChoices();
       return true;
     }
+    addPendingNames = () => addNames(false);
     $("#add-names").addEventListener("click", () => addNames(true));
     rosterList.addEventListener("click", (event) => {
       const button = event.target.closest("[data-remove-index]");

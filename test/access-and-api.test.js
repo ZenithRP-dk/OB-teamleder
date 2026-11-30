@@ -33,8 +33,9 @@ test("visitors can read and edit without login, with validation and concurrent u
   function request(path, options = {}) {
     return worker.fetch(new Request(`https://example.com${path}`, options), env);
   }
-  const assignments = Object.fromEntries(["bus", "visitation1a", "visitation1b", "visitation2a", "visitation2b", "visitation3a", "visitation3b", "spotter", "entrance1", "entrance2", "b1a", "b1b", "albani1", "albani2"].map((key) => [key, ""]));
-  const payload = { opponent: "Modstander", date: "2026-03-01", assignments, roster: ["Anne", "Bo"] };
+  const legacyKeys = ["bus", "visitation1a", "visitation1b", "visitation2a", "visitation2b", "visitation3a", "visitation3b", "spotter", "entrance1", "entrance2", "b1a", "b1b", "albani1", "albani2"];
+  const assignments = Object.fromEntries([...legacyKeys, "bus2", "spotter2", "richard1a", "richard1b", "richard2a", "richard2b"].map((key) => [key, ""]));
+  const payload = { eventType: "football_home", opponent: "Modstander", date: "2026-03-01", assignments, roster: ["Anne", "Bo"] };
   const write = (method, body, origin = "https://example.com") => ({
     method, headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
@@ -48,21 +49,43 @@ test("visitors can read and edit without login, with validation and concurrent u
   const saved = await created.json();
   assert.deepEqual((await (await request("/api/matches")).json())[0].roster, ["Anne", "Bo"]);
   const updated = await request(`/api/matches/${saved.id}`, write("PUT", {
-    ...payload, assignments: { ...assignments, bus: "Anne", b1a: "Anne" }, revision: 1,
+    ...payload, assignments: { ...assignments, bus: "Anne", b1a: "Anne", bus2: "Bo", spotter2: "Bo", richard1a: "Bo", richard2b: "Anne" }, revision: 1,
   }));
   assert.equal(updated.status, 200);
   const loaded = (await (await request("/api/matches")).json())[0];
   assert.deepEqual(loaded.roster, ["Anne", "Bo"]);
   assert.equal(loaded.assignments.bus, "Anne");
   assert.equal(loaded.assignments.b1a, "Anne");
+  assert.equal(loaded.eventType, "football_home");
+  assert.equal(loaded.assignments.bus2, "Bo");
+  assert.equal(loaded.assignments.spotter2, "Bo");
+  assert.equal(loaded.assignments.richard1a, "Bo");
+  assert.equal(loaded.assignments.richard2b, "Anne");
   assert.equal(loaded.assignments.__roster, undefined);
   assert.equal((await request(`/api/matches/${saved.id}`, write("PUT", { ...payload, revision: 1 }))).status, 409);
 
-  const legacyWrite = { opponent: payload.opponent, date: payload.date, assignments: { ...assignments, bus: "Anne" }, revision: 2 };
+  const oldAssignments = Object.fromEntries(legacyKeys.map((key) => [key, key === "bus" ? "Anne" : ""]));
+  const legacyWrite = { opponent: payload.opponent, date: payload.date, assignments: oldAssignments, revision: 2 };
   assert.equal((await request(`/api/matches/${saved.id}`, write("PUT", legacyWrite))).status, 200);
-  assert.deepEqual((await (await request("/api/matches")).json())[0].roster, ["Anne", "Bo"]);
+  const afterLegacyWrite = (await (await request("/api/matches")).json())[0];
+  assert.deepEqual(afterLegacyWrite.roster, ["Anne", "Bo"]);
+  assert.equal(afterLegacyWrite.assignments.bus2, "Bo");
+  assert.equal(afterLegacyWrite.assignments.spotter2, "Bo");
+  assert.equal(afterLegacyWrite.assignments.richard1a, "Bo");
+  assert.equal(afterLegacyWrite.assignments.richard2b, "Anne");
 
-  row.assignments = JSON.stringify({ ...assignments, bus: "Anne", b1a: "Anne", b1b: "Bo" });
+  const legacyRosterWrite = { ...legacyWrite, roster: ["Anne"], revision: 3 };
+  assert.equal((await request(`/api/matches/${saved.id}`, write("PUT", legacyRosterWrite))).status, 200);
+  const afterLegacyRosterWrite = (await (await request("/api/matches")).json())[0];
+  assert.equal(afterLegacyRosterWrite.assignments.bus2, "Bo");
+  assert.deepEqual(afterLegacyRosterWrite.roster, ["Anne", "Bo"]);
+
+  row.assignments = JSON.stringify({ ...oldAssignments, b1a: "Anne", b1b: "Bo" });
   const legacy = (await (await request("/api/matches")).json())[0];
   assert.deepEqual(legacy.roster, ["Anne", "Bo"]);
+  assert.equal(legacy.eventType, "football_home");
+  assert.equal(legacy.assignments.bus, "Anne");
+  assert.equal(legacy.assignments.bus2, "");
+  assert.equal(legacy.assignments.spotter2, "");
+  assert.equal(legacy.assignments.richard2b, "");
 });
