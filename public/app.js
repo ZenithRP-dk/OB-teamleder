@@ -1,10 +1,12 @@
 import { assignmentKeys, defaultEventType, eventTypes } from "./event-types.js";
+import { changeAssignment } from "./assignment-changes.js";
 const $ = (selector) => document.querySelector(selector);
 const detail = $("#detail");
 const message = $("#message");
 let matches = [];
 let selectedId = null;
 let editing = false;
+let savingLive = false;
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -42,6 +44,9 @@ function renderDetail(match, edit = false) {
   const allKeys = assignmentKeys(match.eventType);
   const filled = allKeys.filter((key) => match.assignments[key]?.trim()).length;
   const roster = [...(match.roster || [])];
+  const slotLabels = Object.fromEntries(groups.flatMap((group) => group.posts.flatMap((post) =>
+    post.keys.map((key, index) => [key, `${group.title} · ${post.title}${post.subtitle ? ` · ${post.subtitle}` : ""}${post.keys.length > 1 ? ` · person ${index + 1}` : ""}`])
+  )));
   let addPendingNames = () => true;
   detail.innerHTML = `
     <div class="detail-head">
@@ -70,7 +75,7 @@ function renderDetail(match, edit = false) {
             ? `<details class="post-details"><summary class="post-heading">${heading}<span class="description-toggle">Opgavebeskrivelse <span aria-hidden="true">⌄</span></span></summary><p class="post-description">${escapeHtml(post.description)}</p></details>`
             : `<div class="post-heading">${heading}</div>`}<div class="names">${post.keys.map((key, index) => edit
           ? `<label class="name-field drop-target"><span class="sr-only">${post.title}${post.subtitle ? `, ${post.subtitle}` : ""}, person ${index + 1}</span><select name="${key}" data-assignment="${key}"></select></label>`
-          : `<div class="name ${match.assignments[key] ? "" : "vacant"}"><span class="person-icon" aria-hidden="true">${match.assignments[key] ? "✓" : "–"}</span>${match.assignments[key] ? escapeHtml(match.assignments[key]) : "Ikke bemandet"}</div>`).join("")}</div></div>`;
+          : `<div class="assignment-row" data-slot="${key}"><div class="name ${match.assignments[key] ? "" : "vacant"}"><span class="person-icon" aria-hidden="true">${match.assignments[key] ? "✓" : "–"}</span><span class="assignment-name">${match.assignments[key] ? escapeHtml(match.assignments[key]) : "Ikke bemandet"}</span><button type="button" class="change-assignment" data-change-slot="${key}" aria-label="Skift ${escapeHtml(slotLabels[key])}">Skift</button></div><p class="live-status" role="status"></p></div>`).join("")}</div></div>`;
         }).join("")}
       </div></section>`).join("")}
       ${edit ? `<div class="form-actions"><button class="button outline" type="button" id="cancel-edit">Annuller</button><button class="button primary" type="submit">Gem kamp</button></div>` : ""}
@@ -192,6 +197,85 @@ function renderDetail(match, edit = false) {
     }
   }
   updateOverview();
+  if (!edit) {
+    $("#match-form").addEventListener("click", async (event) => {
+      const toggle = event.target.closest("[data-change-slot]");
+      if (!toggle) return;
+      const slot = toggle.dataset.changeSlot;
+      setMessage("");
+      detail.querySelector(".live-change")?.remove();
+      detail.querySelectorAll(".live-status").forEach((status) => { status.textContent = ""; });
+      const panel = document.createElement("div");
+      panel.className = "live-change";
+      panel.innerHTML = `<label>Ny bemanding<select aria-label="Ny bemanding for ${escapeHtml(slotLabels[slot])}"></select></label><p class="live-help">Valg af en person ændrer kun denne plads. Vælg en plads under “Byt” for at bytte to personer. Der gemmes ingen historik.</p><p class="live-error" role="alert"></p><div class="live-actions"><button type="button" class="button outline">Annuller</button><button type="button" class="button primary" disabled>Gem ændring</button></div>`;
+      toggle.closest(".assignment-row").append(panel);
+      const select = panel.querySelector("select");
+      select.add(new Option("Vælg ændring", ""));
+      const replacements = document.createElement("optgroup");
+      replacements.label = "Skift til person";
+      roster.forEach((name, index) => {
+        if (name !== match.assignments[slot]) replacements.append(new Option(name, `person:${index}`));
+      });
+      if (match.assignments[slot]) replacements.append(new Option("Ikke bemandet", "vacant"));
+      if (replacements.children.length) select.append(replacements);
+      const swaps = document.createElement("optgroup");
+      swaps.label = "Byt med en anden plads";
+      if (match.assignments[slot]) {
+        for (const otherSlot of allKeys) {
+          if (otherSlot !== slot && match.assignments[otherSlot] && match.assignments[otherSlot] !== match.assignments[slot]) {
+            swaps.append(new Option(`${slotLabels[otherSlot]} · ${match.assignments[otherSlot]}`, `swap:${otherSlot}`));
+          }
+        }
+      }
+      if (swaps.children.length) select.append(swaps);
+      const [cancel, save] = panel.querySelectorAll("button");
+      const error = panel.querySelector(".live-error");
+      select.addEventListener("change", () => { save.disabled = !select.value; error.textContent = ""; });
+      cancel.addEventListener("click", () => { panel.remove(); toggle.focus(); });
+      save.addEventListener("click", async () => {
+        let assignments;
+        try {
+          const value = select.value;
+          const change = value === "vacant" ? { type: "replace", name: "" }
+            : value.startsWith("person:") ? { type: "replace", name: roster[Number(value.slice(7))] }
+            : { type: "swap", otherSlot: value.slice(5) };
+          assignments = changeAssignment(match.assignments, slot, change);
+        } catch (failure) {
+          error.textContent = failure.message;
+          return;
+        }
+        savingLive = true;
+        const controls = [$("#new-match"), $("#edit-match"), ...document.querySelectorAll("#match-list button"), ...detail.querySelectorAll("[data-change-slot]"), select, cancel, save];
+        controls.forEach((control) => { control.disabled = true; });
+        error.textContent = "";
+        let success = false;
+        try {
+          const payload = { eventType: match.eventType, opponent: match.opponent, date: match.date, meetingTime: match.meetingTime, roster: match.roster, assignments, revision: match.revision };
+          const saved = await api(`/api/matches/${match.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+          Object.assign(match, saved);
+          for (const key of allKeys) {
+            const row = detail.querySelector(`[data-slot="${key}"]`);
+            const name = match.assignments[key];
+            row.querySelector(".name").classList.toggle("vacant", !name);
+            row.querySelector(".person-icon").textContent = name ? "✓" : "–";
+            row.querySelector(".assignment-name").textContent = name || "Ikke bemandet";
+          }
+          updateOverview();
+          panel.remove();
+          toggle.closest(".assignment-row").querySelector(".live-status").textContent = "Bemandingen er gemt.";
+          success = true;
+          setMessage("Bemandingen er opdateret.");
+        } catch (failure) {
+          error.textContent = failure.message;
+        } finally {
+          savingLive = false;
+          controls.forEach((control) => { control.disabled = false; });
+          if (success) toggle.focus();
+        }
+      });
+      select.focus();
+    });
+  }
   $("#edit-match")?.addEventListener("click", () => renderDetail(match, true));
   $("#cancel-edit")?.addEventListener("click", () => {
     if (isNew) {
@@ -203,6 +287,7 @@ function renderDetail(match, edit = false) {
   });
   $("#match-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (!edit) return;
     if (!addPendingNames()) {
       $("#roster-input").focus();
       return;
@@ -236,7 +321,7 @@ function showSelected() {
   }
 }
 function mayDiscard() {
-  return !editing || confirm("Du er ved at forlade redigeringen. Ikke-gemte ændringer går tabt. Fortsæt?");
+  return !savingLive && (!editing || confirm("Du er ved at forlade redigeringen. Ikke-gemte ændringer går tabt. Fortsæt?"));
 }
 $("#match-list").addEventListener("click", (event) => {
   const button = event.target.closest("[data-id]");
@@ -254,7 +339,7 @@ $("#new-match").addEventListener("click", () => {
   renderDetail({ eventType: defaultEventType, opponent: "", date: "", roster: [], assignments: Object.fromEntries(assignmentKeys(defaultEventType).map((key) => [key, ""])) }, true);
 });
 window.addEventListener("beforeunload", (event) => {
-  if (editing) event.preventDefault();
+  if (editing || savingLive) event.preventDefault();
 });
 try {
   matches = await api("/api/matches");

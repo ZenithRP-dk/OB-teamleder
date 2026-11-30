@@ -127,6 +127,19 @@ input:focus, select:focus, textarea:focus { border-color: #5594b5; }
 .post-capacity { margin-left: auto; color: #687f8f; font-size: 11px; white-space: nowrap; }
 .names { display: grid; gap: 9px; }
 .name { display: flex; align-items: center; gap: 9px; color: #34576b; font-size: 13px; overflow-wrap: anywhere; }
+.assignment-name { min-width: 0; }
+.change-assignment { flex-shrink: 0; margin-left: auto; border: 1px solid #cbdde8; border-radius: 6px; background: #f7fbfd; color: #245c7a; padding: 6px 9px; font-size: 12px; font-weight: 700; }
+.change-assignment:hover { background: #eaf3f8; }
+.live-change { margin: 10px 0 4px; padding: 12px; border: 1px solid #cbdde8; border-radius: 8px; background: #f5f9fb; }
+.live-change label { color: #36566d; font-size: 12px; font-weight: 700; }
+.live-change select { margin-top: 6px; }
+.live-help { margin: 8px 0; color: #526d80; font-size: 12px; line-height: 1.5; }
+.live-error, .live-status { margin: 6px 0; font-size: 12px; line-height: 1.4; }
+.live-error { color: #9d3429; }
+.live-status { color: #245c40; }
+.live-error:empty, .live-status:empty { display: none; }
+.live-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.live-actions .button { min-height: 38px; }
 .name.vacant { color: #738a99; }
 .person-icon { display: grid; place-items: center; flex-shrink: 0; width: 23px; height: 23px; border-radius: 50%; background: #e4f3ef; color: #287c70; font-size: 11px; font-weight: 700; }
 .vacant .person-icon { background: #f0f3f5; color: #8398a4; }

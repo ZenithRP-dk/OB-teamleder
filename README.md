@@ -40,6 +40,8 @@ Tomme pladser vises som «Ikke bemandet». Vælg en kamp i listen for at se elle
 
 Bemandingsoverblikket viser besatte og ledige pladser samt antal navne på holdet. Tallene opdateres også under redigering, men ændringerne gemmes først, når du vælger **Gem kamp**. Brug genvejene til at gå direkte til en fase; ved hver fase vises dens bemanding.
 
+Under kampen kan du vælge **Skift** ved en plads for at vælge en anden fra navnelisten, gøre pladsen ledig eller bytte med en anden bemandet plads. Valg af en person ændrer kun den valgte plads; vælg en plads under **Byt med en anden plads**, hvis begge personer skal bytte plads. Vælg **Gem ændring** for at opdatere bemandingen med det samme. Tidligere bemanding gemmes ikke som historik. Hvis en anden har gemt ændringer imens, skal siden genindlæses, før du prøver igen.
+
 Kampe bliver i databasen, indtil de fjernes af en administrator via Cloudflare D1; der er ikke en slettefunktion på hjemmesiden. Tjek organisationens regler for offentliggørelse og opbevaring af personoplysninger.
 
 ## Kontrol
