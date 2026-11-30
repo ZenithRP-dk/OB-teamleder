@@ -6,10 +6,10 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-button, input { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { opacity: .6; cursor: wait; }
-button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #6fa7d4; outline-offset: 3px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #6fa7d4; outline-offset: 3px; }
 [hidden] { display: none !important; }
 h1, h2, h3, p { margin-top: 0; }
 
@@ -73,6 +73,23 @@ h1, h2, h3, p { margin-top: 0; }
 .progress-indicator { width: 165px; margin-left: auto; text-align: right; color: #5f7c8e; font-size: 11px; font-weight: 700; }
 .progress-track { height: 6px; margin-top: 7px; border-radius: 9px; background: #dce8ed; overflow: hidden; }
 .progress-track span { display: block; height: 100%; border-radius: inherit; background: #4a93ac; }
+.roster-section { margin-top: 20px; padding: 18px; border: 1px solid #dfeaf0; border-radius: 11px; background: #f7fafc; }
+.roster-heading h3 { margin: 4px 0 0; color: #203b52; font-size: 15px; }
+.roster-heading p { margin: 0; }
+.roster-help { margin: 10px 0 13px; color: #5c7486; font-size: 12px; line-height: 1.6; }
+.roster-entry { display: flex; align-items: flex-start; gap: 10px; }
+.roster-entry textarea { min-height: 72px; resize: vertical; }
+.roster-entry button { flex-shrink: 0; }
+.roster-feedback { margin: 8px 0 0; color: #45677b; font-size: 12px; }
+.roster-feedback:empty { display: none; }
+.roster-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.roster-chip { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 6px 9px; border: 1px solid #d9e7ef; border-radius: 8px; background: #fff; color: #294d64; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.roster-chip[draggable="true"] { cursor: grab; }
+.roster-chip[draggable="true"]:active { cursor: grabbing; }
+.drag-handle { color: #7d9bac; font-size: 16px; }
+.remove-name { flex-shrink: 0; border: 0; border-radius: 4px; background: transparent; color: #6d8495; font-size: 19px; line-height: 1; }
+.remove-name:hover { color: #9d3429; background: #fff0ed; }
+.roster-empty { margin: 0; color: #718696; font-size: 12px; }
 .post-group { padding-top: 30px; }
 .group-heading { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
 .group-icon { display: grid; place-items: center; width: 39px; height: 39px; border-radius: 10px; background: #edf4f8; color: #487895; font-size: 19px; }
@@ -91,11 +108,13 @@ h1, h2, h3, p { margin-top: 0; }
 .vacant .person-icon { background: #f1f4f6; color: #a1aeb7; }
 .match-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 17px; background: #f4f8fa; border-radius: 10px; }
 .match-fields label { color: #426076; font-size: 12px; font-weight: 700; }
-input { width: 100%; border: 1px solid #d9e3ea; border-radius: 8px; padding: 10px 11px; color: #243f55; background: #fff; font-size: 13px; }
-input::placeholder { color: #9aabb7; }
-input:focus { border-color: #76a6c0; }
+input, select, textarea { width: 100%; border: 1px solid #d9e3ea; border-radius: 8px; padding: 10px 11px; color: #243f55; background: #fff; font-size: 13px; }
+input::placeholder, textarea::placeholder { color: #9aabb7; }
+input:focus, select:focus, textarea:focus { border-color: #76a6c0; }
 .match-fields input { margin-top: 7px; }
-.name-field input { padding: 9px 10px; }
+.name-field { display: block; border-radius: 8px; }
+.name-field select { padding: 9px 10px; }
+.post.drag-over { outline: 3px solid #6fa7d4; outline-offset: 2px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid #e9eef2; margin-top: 28px; padding-top: 20px; }
 .empty-detail { text-align: center; padding: 65px 20px; color: #8395a3; }
 .empty-detail h3 { margin: 16px 0 7px; color: #27465c; font-size: 17px; }
@@ -123,6 +142,7 @@ footer span:first-child { color: #718497; font-weight: 800; letter-spacing: .09e
   .button { padding: 9px 12px; }
   .detail-head { flex-wrap: wrap; }
   .posts, .match-fields { grid-template-columns: 1fr; }
+  .roster-entry { flex-wrap: wrap; }
   .progress-indicator { width: 80px; }
 }
 @media (max-width: 360px) {

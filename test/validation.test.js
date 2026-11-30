@@ -24,3 +24,14 @@ test("invalid dates, opponents and incomplete assignments are rejected", () => {
   oversized.assignments.b1a = "a".repeat(81);
   assert.equal(validateMatch(oversized), null);
 });
+
+test("roster is validated and assignments can reuse listed names", () => {
+  const data = valid();
+  data.roster = ["  Anne  ", "Bo"];
+  data.assignments.bus = "Anne";
+  data.assignments.b1a = "Anne";
+  assert.deepEqual(validateMatch(data).roster, ["Anne", "Bo"]);
+  for (const roster of [["Anne", "Anne"], ["Anne", ""], ["Anne", "x".repeat(81)], ["Bo"], Array.from({ length: 51 }, (_, i) => `Navn ${i}`)]) {
+    assert.equal(validateMatch({ ...data, roster }), null);
+  }
+});

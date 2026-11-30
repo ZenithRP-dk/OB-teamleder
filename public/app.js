@@ -1,19 +1,4 @@
-const groups = [
-  { title: "Spillerbussen", caption: "ANKOMST", icon: "↗", posts: [{ title: "Spillerbussen", keys: ["bus"] }] },
-  { title: "Indgangsfasen", caption: "FØR KAMPEN", icon: "◫", posts: [
-    { title: "Visitation post 1", keys: ["visitation1a", "visitation1b"] },
-    { title: "Visitation post 2", keys: ["visitation2a", "visitation2b"] },
-    { title: "Visitation post 3", keys: ["visitation3a", "visitation3b"] },
-    { title: "Ansigtsgenkendelse", subtitle: "Spotter", keys: ["spotter"] },
-  ] },
-  { title: "Poster under kampen", caption: "UNDER KAMPEN", icon: "◷", posts: [
-    { title: "Hovedindgang", subtitle: "1. halvleg", keys: ["entrance1"] },
-    { title: "Hovedindgang", subtitle: "2. halvleg", keys: ["entrance2"] },
-    { title: "B1", keys: ["b1a", "b1b"] },
-    { title: "Albani-tribunen", keys: ["albani1", "albani2"] },
-  ] },
-];
-const allKeys = groups.flatMap((group) => group.posts.flatMap((post) => post.keys));
+import { assignmentKeys, defaultEventType, eventTypes } from "./event-types.js";
 const $ = (selector) => document.querySelector(selector);
 const detail = $("#detail");
 const message = $("#message");
@@ -52,22 +37,128 @@ function renderList() {
 function renderDetail(match, edit = false) {
   editing = edit;
   const isNew = !match.id;
+  const eventType = eventTypes[match.eventType];
+  const groups = eventType.groups;
+  const allKeys = assignmentKeys(match.eventType);
   const filled = allKeys.filter((key) => match.assignments[key]?.trim()).length;
+  const roster = [...(match.roster || [])];
+  let addPendingNames = () => true;
   detail.innerHTML = `
     <div class="detail-head">
-      <div><p class="eyebrow muted">${isNew ? "NY KAMP" : edit ? "REDIGER KAMP" : "KAMPDAGSPLAN"}</p><h2>${isNew ? "Opret kamp" : `Mod ${escapeHtml(match.opponent)}`}</h2><p>${isNew ? "Udfyld kampoplysninger og bemanding." : escapeHtml(formatDate(match.date))}</p></div>
+      <div><p class="eyebrow muted">${isNew ? "NY KAMP" : edit ? "REDIGER KAMP" : "KAMPDAGSPLAN"}</p><h2>${isNew ? "Opret kamp" : `Mod ${escapeHtml(match.opponent)}`}</h2><p>${isNew ? "Udfyld kampoplysninger og bemanding." : `${escapeHtml(eventType.label)} · ${escapeHtml(formatDate(match.date))}`}</p></div>
       ${!edit ? '<button class="button outline" id="edit-match" type="button"><span aria-hidden="true">✎</span> Rediger kamp</button>' : ""}
     </div>
     ${!edit ? `<div class="progress"><div class="progress-icon" aria-hidden="true">✓</div><div class="progress-copy"><span class="progress-label">BEMANDING</span><strong>${filled} af ${allKeys.length} <span>pladser besat</span></strong></div><div class="progress-indicator"><span>${Math.round(filled / allKeys.length * 100)} %</span><div class="progress-track" aria-hidden="true"><span style="width:${filled / allKeys.length * 100}%"></span></div></div></div>` : ""}
     <form id="match-form">
-      ${edit ? `<div class="match-fields"><label>Modstander<input name="opponent" value="${escapeHtml(match.opponent)}" maxlength="100" required placeholder="F.eks. gæsteholdet"></label><label>Dato<input name="date" type="date" value="${escapeHtml(match.date)}" required></label></div>` : ""}
+      ${edit ? `<div class="match-fields"><label class="event-type-field">Arrangementstype<select name="eventType" aria-label="Arrangementstype"><option value="${escapeHtml(match.eventType)}">${escapeHtml(eventType.label)}</option></select></label><label>Modstander<input name="opponent" value="${escapeHtml(match.opponent)}" maxlength="100" required placeholder="F.eks. gæsteholdet"></label><label>Dato<input name="date" type="date" value="${escapeHtml(match.date)}" required></label></div>` : ""}
+      <section class="roster-section" aria-labelledby="roster-heading">
+        <div class="roster-heading"><div><p class="group-caption">HOLDET PÅ ARBEJDE</p><h3 id="roster-heading">Navneliste <span class="count" id="roster-count">${roster.length}</span></h3></div></div>
+        ${edit ? `<p class="roster-help">Skriv ét navn pr. linje og tilføj dem til listen. Træk derefter et navn til en plads, eller vælg navnet i feltet. Samme person kan have flere poster.</p>
+        <div class="roster-entry"><label for="roster-input" class="sr-only">Navne, ét pr. linje</label><textarea id="roster-input" rows="3" maxlength="5000" placeholder="Skriv ét navn pr. linje"></textarea><button type="button" class="button outline" id="add-names">Tilføj navne</button></div><p id="roster-feedback" class="roster-feedback" role="status" aria-live="polite"></p>` : ""}
+        <div id="roster-list" class="roster-list"></div>
+      </section>
       ${groups.map((group) => `<section class="post-group"><div class="group-heading"><span class="group-icon" aria-hidden="true">${group.icon}</span><div><span class="group-caption">${group.caption}</span><h3>${group.title}</h3></div></div><div class="posts">
-        ${group.posts.map((post) => `<div class="post"><div class="post-heading"><strong>${post.title}</strong>${post.subtitle ? `<span class="post-subtitle">${post.subtitle}</span>` : ""}<span class="post-capacity">${post.keys.length} ${post.keys.length === 1 ? "person" : "personer"}</span></div><div class="names">${post.keys.map((key, index) => edit
-          ? `<label class="name-field"><span class="sr-only">${post.title}${post.subtitle ? `, ${post.subtitle}` : ""}, person ${index + 1}</span><input name="${key}" maxlength="80" placeholder="Tilføj navn" value="${escapeHtml(match.assignments[key] || "")}"></label>`
+        ${group.posts.map((post) => `<div class="post"><div class="post-heading"><strong>${post.title}</strong>${post.subtitle ? `<span class="post-subtitle">${post.subtitle}</span>` : ""}<span class="post-capacity">${post.keys.length} ${post.keys.length === 1 ? "person" : "personer"}</span></div>${post.description ? `<p class="post-description">${escapeHtml(post.description)}</p>` : ""}<div class="names">${post.keys.map((key, index) => edit
+          ? `<label class="name-field drop-target"><span class="sr-only">${post.title}${post.subtitle ? `, ${post.subtitle}` : ""}, person ${index + 1}</span><select name="${key}" data-assignment="${key}"></select></label>`
           : `<div class="name ${match.assignments[key] ? "" : "vacant"}"><span class="person-icon" aria-hidden="true">${match.assignments[key] ? "✓" : "–"}</span>${match.assignments[key] ? escapeHtml(match.assignments[key]) : "Ikke bemandet"}</div>`).join("")}</div></div>`).join("")}
       </div></section>`).join("")}
       ${edit ? `<div class="form-actions"><button class="button outline" type="button" id="cancel-edit">Annuller</button><button class="button primary" type="submit">Gem kamp</button></div>` : ""}
     </form>`;
+  const rosterList = $("#roster-list");
+  function renderRoster() {
+    $("#roster-count").textContent = roster.length;
+    rosterList.innerHTML = roster.length ? roster.map((name, index) => `
+      <span class="roster-chip" ${edit ? `draggable="true" data-roster-index="${index}"` : ""}>
+        ${edit ? '<span class="drag-handle" aria-hidden="true">⠿</span>' : ""}<span>${escapeHtml(name)}</span>
+        ${edit ? `<button type="button" class="remove-name" data-remove-index="${index}" aria-label="Fjern ${escapeHtml(name)} fra navnelisten">×</button>` : ""}
+      </span>`).join("") : '<p class="roster-empty">Ingen navne tilføjet endnu.</p>';
+  }
+  function refreshChoices() {
+    for (const select of detail.querySelectorAll("select[data-assignment]")) {
+      const current = select.value;
+      select.replaceChildren(new Option("Vælg navn / ikke bemandet", ""));
+      for (const name of roster) select.add(new Option(name, name));
+      select.value = roster.includes(current) ? current : "";
+    }
+  }
+  renderRoster();
+  if (edit) {
+    refreshChoices();
+    for (const select of detail.querySelectorAll("select[data-assignment]")) select.value = match.assignments[select.name] || "";
+    const rosterInput = $("#roster-input");
+    const feedback = $("#roster-feedback");
+    function addNames(required) {
+      const names = rosterInput.value.split(/\r?\n/).map((name) => name.trim()).filter(Boolean);
+      if (!names.length) {
+        if (required) feedback.textContent = "Skriv mindst ét navn først.";
+        return !required;
+      }
+      if (names.some((name) => name.length > 80)) {
+        feedback.textContent = "Et navn må højst være 80 tegn.";
+        return false;
+      }
+      addPendingNames = () => addNames(false);
+      if (roster.length + names.length > 50) {
+        feedback.textContent = "Der kan højst være 50 navne på listen.";
+        return false;
+      }
+      if (new Set([...roster, ...names]).size !== roster.length + names.length) {
+        feedback.textContent = "Et navn findes allerede på listen. Gør navnene forskellige, f.eks. med et efternavn.";
+        return false;
+      }
+      roster.push(...names);
+      rosterInput.value = "";
+      feedback.textContent = `${names.length} ${names.length === 1 ? "navn tilføjet" : "navne tilføjet"}.`;
+      renderRoster();
+      refreshChoices();
+      return true;
+    }
+    $("#add-names").addEventListener("click", () => addNames(true));
+    rosterList.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-remove-index]");
+      if (!button) return;
+      const index = Number(button.dataset.removeIndex);
+      const name = roster[index];
+      const assigned = [...detail.querySelectorAll("select[data-assignment]")].filter((select) => select.value === name);
+      if (assigned.length && !confirm(`${name} er på ${assigned.length} ${assigned.length === 1 ? "post" : "poster"}. Fjern også personen fra ${assigned.length === 1 ? "posten" : "posterne"}?`)) return;
+      for (const select of assigned) select.value = "";
+      roster.splice(index, 1);
+      feedback.textContent = `${name} er fjernet fra navnelisten.`;
+      renderRoster();
+      refreshChoices();
+    });
+    rosterList.addEventListener("dragstart", (event) => {
+      const chip = event.target.closest("[data-roster-index]");
+      if (!chip) return;
+      event.dataTransfer.setData("application/x-kampoverblik-name", roster[Number(chip.dataset.rosterIndex)]);
+      event.dataTransfer.effectAllowed = "copy";
+    });
+    for (const post of detail.querySelectorAll(".post")) {
+      post.addEventListener("dragover", (event) => {
+        if (!event.dataTransfer.types.includes("application/x-kampoverblik-name")) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+        post.classList.add("drag-over");
+      });
+      post.addEventListener("dragleave", (event) => {
+        if (!post.contains(event.relatedTarget)) post.classList.remove("drag-over");
+      });
+      post.addEventListener("drop", (event) => {
+        event.preventDefault();
+        post.classList.remove("drag-over");
+        const name = event.dataTransfer.getData("application/x-kampoverblik-name");
+        if (!roster.includes(name)) return;
+        const target = event.target.closest(".drop-target");
+        const select = target?.querySelector("select") || [...post.querySelectorAll("select")].find((item) => !item.value);
+        if (!select) {
+          setMessage("Alle pladser på posten er besat. Træk navnet til et bestemt felt for at ændre det.", true);
+          return;
+        }
+        select.value = name;
+        setMessage("");
+      });
+    }
+  }
   $("#edit-match")?.addEventListener("click", () => renderDetail(match, true));
   $("#cancel-edit")?.addEventListener("click", () => {
     if (isNew) {
@@ -79,9 +170,13 @@ function renderDetail(match, edit = false) {
   });
   $("#match-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (!addPendingNames()) {
+      $("#roster-input").focus();
+      return;
+    }
     const form = event.currentTarget;
     const values = new FormData(form);
-    const payload = { opponent: values.get("opponent"), date: values.get("date"), assignments: Object.fromEntries(allKeys.map((key) => [key, values.get(key)])) };
+    const payload = { eventType: values.get("eventType"), opponent: values.get("opponent"), date: values.get("date"), roster, assignments: Object.fromEntries(allKeys.map((key) => [key, values.get(key)])) };
     if (!isNew) payload.revision = match.revision;
     const button = form.querySelector('[type="submit"]');
     button.disabled = true;
@@ -123,7 +218,7 @@ $("#new-match").addEventListener("click", () => {
   selectedId = null;
   setMessage("");
   renderList();
-  renderDetail({ opponent: "", date: "", assignments: Object.fromEntries(allKeys.map((key) => [key, ""])) }, true);
+  renderDetail({ eventType: defaultEventType, opponent: "", date: "", roster: [], assignments: Object.fromEntries(assignmentKeys(defaultEventType).map((key) => [key, ""])) }, true);
 });
 window.addEventListener("beforeunload", (event) => {
   if (editing) event.preventDefault();

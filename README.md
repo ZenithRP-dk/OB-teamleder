@@ -32,7 +32,9 @@ Du skal bruge en Cloudflare-konto og Node.js.
 
 ## Brug
 
-Vælg **Opret kamp**, udfyld modstander, dato og relevante navne, og vælg **Gem kamp**. Tomme pladser vises som «Ikke bemandet». Vælg en kamp i listen for at se eller redigere den. Ændringer ses af andre, når de genindlæser siden. Hvis en anden redigering er gemt imens, skal siden genindlæses, før du kan gemme igen.
+Vælg **Opret kamp**, og udfyld modstander og dato. Skriv navnene på dem, der er på arbejde, ét navn pr. linje, og vælg **Tilføj navne**. Træk navnene til pladserne på computer, eller vælg dem i felterne; samme person kan have flere poster. Listen gemmes separat for hver kamp og kan indeholde op til 50 forskellige navne. Fjernes en person fra listen, fjernes personen også fra sine poster efter bekræftelse. Vælg **Gem kamp** for at gemme listen og bemandingen.
+
+Tomme pladser vises som «Ikke bemandet». Vælg en kamp i listen for at se eller redigere den. Eksisterende kampes bemandede navne tilføjes automatisk til deres navneliste. Ændringer ses af andre, når de genindlæser siden. Hvis en anden redigering er gemt imens, skal siden genindlæses, før du kan gemme igen.
 
 Kampe bliver i databasen, indtil de fjernes af en administrator via Cloudflare D1; der er ikke en slettefunktion på hjemmesiden. Tjek organisationens regler for offentliggørelse og opbevaring af personoplysninger.
 
